@@ -218,32 +218,51 @@ WITH ranked_sales AS
         s.sale_date,
         ROW_NUMBER() OVER (ORDER BY s.sale_id) AS rn
     FROM sales s
+), rated_sales AS
+(
+    SELECT
+        ranked_sales.*,
+        CASE
+            WHEN MOD(rn, 100) < 40 THEN 5
+            WHEN MOD(rn, 100) < 75 THEN 4
+            WHEN MOD(rn, 100) < 90 THEN 3
+            WHEN MOD(rn, 100) < 97 THEN 2
+            ELSE 1
+        END AS rating
+    FROM ranked_sales
 )
 SELECT
     rs.customer_id,
     rs.sale_id,
 
-    CASE
-        WHEN MOD(rs.rn, 100) < 40 THEN 5
-        WHEN MOD(rs.rn, 100) < 75 THEN 4
-        WHEN MOD(rs.rn, 100) < 90 THEN 3
-        WHEN MOD(rs.rn, 100) < 97 THEN 2
-        ELSE 1
-    END AS rating,
+    rs.rating,
 
-    CASE MOD(rs.rn, 12)
-        WHEN 0 THEN 'Excellent service and smooth experience.'
-        WHEN 1 THEN 'Good product and helpful staff.'
-        WHEN 2 THEN 'Satisfied with the purchase.'
-        WHEN 3 THEN 'Quick service and reasonable pricing.'
-        WHEN 4 THEN 'Product quality was very good.'
-        WHEN 5 THEN 'Staff explained the product properly.'
-        WHEN 6 THEN 'Delivery and billing process was smooth.'
-        WHEN 7 THEN 'Average experience, could be improved.'
-        WHEN 8 THEN 'Had to wait longer than expected.'
-        WHEN 9 THEN 'Product was good but service was average.'
-        WHEN 10 THEN 'Not fully satisfied with the experience.'
-        ELSE 'Poor experience. Needs improvement.'
+    CASE
+        WHEN rs.rating <= 2 THEN
+            CASE MOD(rs.rn, 6)
+                WHEN 0 THEN 'Very poor experience and disappointing service.'
+                WHEN 1 THEN 'The product did not work properly.'
+                WHEN 2 THEN 'I am unhappy with the quality.'
+                WHEN 3 THEN 'The order was late and support was unhelpful.'
+                WHEN 4 THEN 'I regret this purchase.'
+                ELSE 'Not satisfied with the product or service.'
+            END
+        WHEN rs.rating = 3 THEN
+            CASE MOD(rs.rn, 4)
+                WHEN 0 THEN 'Average experience, could be improved.'
+                WHEN 1 THEN 'The product is okay for the price.'
+                WHEN 2 THEN 'Service was neither good nor bad.'
+                ELSE 'An ordinary purchase overall.'
+            END
+        ELSE
+            CASE MOD(rs.rn, 6)
+                WHEN 0 THEN 'Excellent service and a great experience.'
+                WHEN 1 THEN 'Good product and helpful staff.'
+                WHEN 2 THEN 'Very satisfied with the purchase.'
+                WHEN 3 THEN 'Quick service and reasonable pricing.'
+                WHEN 4 THEN 'Product quality was very good.'
+                ELSE 'Delivery and billing process was smooth.'
+            END
     END AS feedback_text,
 
     DATE_ADD(
@@ -251,7 +270,7 @@ SELECT
         INTERVAL (1 + MOD(rs.rn, 10)) DAY
     ) AS feedback_date
 
-FROM ranked_sales rs
+FROM rated_sales rs
 WHERE rs.rn <= 1100
   AND NOT EXISTS (SELECT 1 FROM customer_feedback);
 
